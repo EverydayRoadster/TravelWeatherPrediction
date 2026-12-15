@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"time"
 )
 
@@ -32,11 +33,20 @@ func getImages(inputDir string, cleanupDays int) error {
 
 	cleanupOldForecastImages(inputDir, currentMonth, now, cleanupDays)
 
-	// two caculation periods prior to the current month end, prediction month range switches over to next month
-	switchDay := time.Date(now.Year(), now.Month()+1, 0, 0, 0, 0, 0, time.UTC).Day() - 19
+	// Use the parsed update date to determine month adjustment
+	// If the update date is after day 12 at 12:00 UTC, use the next month's forecasts
 	monthAdjustment := 0
-	if now.Day() > switchDay {
-		monthAdjustment = 1
+	updateDate, err := parseUpdateDate()
+	if err == nil {
+		// If update date is on or after day 12 and hour 12, adjust to next month
+		if updateDate.Day() > 12 || (updateDate.Day() == 12 && updateDate.Hour() >= 12) {
+			monthAdjustment = 1
+		}
+	} else {
+		// Fallback to logic based on current date - if we're past the 12th and past noon, use next month
+		if now.Day() > 12 || (now.Day() == 12 && now.Hour() >= 12) {
+			monthAdjustment = 1
+		}
 	}
 
 	// current calculation run (daily) images
@@ -232,4 +242,44 @@ func cleanupOldForecastImages(inputDir, currentMonth string, now time.Time, clea
 
 func listFiles(dir, pattern string) ([]string, error) {
 	return fs.Glob(os.DirFS(dir), pattern)
+}
+
+// parseUpdateDate parses the update date from the CFSv2 seasonal webpage
+func parseUpdateDate() (time.Time, error) {
+	url := baseURL + "CFSv2seasonal.shtml"
+
+	resp, err := http.Get(url)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("failed to fetch webpage: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return time.Time{}, fmt.Errorf("failed to fetch webpage: status code %d", resp.StatusCode)
+	}
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("failed to read webpage content: %w", err)
+	}
+
+	// Pattern to match the update date in the format "(Updated: Tue Dec 15 13:31:32 UTC 2026)"
+	re := regexp.MustCompile(`\(Updated:\s+(\w+\s+\w+\s+\d+\s+\d+:\d+:\d+\s+UTC\s+\d+)\)`)
+	matches := re.FindStringSubmatch(string(body))
+
+	if len(matches) < 2 {
+		return time.Time{}, fmt.Errorf("update date not found in webpage")
+	}
+
+	updateDateString := matches[1]
+
+	// Parse the date string
+	// The format is: "Tue Dec 15 13:31:32 UTC 2026"
+	parsedDate, err := time.Parse("Mon Jan 2 15:04:05 MST 2006", updateDateString)
+	if err != nil {
+		fmt.Printf("Could not fetch update date: %v\n", err)
+		return time.Time{}, fmt.Errorf("failed to parse update date '%s': %w", updateDateString, err)
+	}
+	fmt.Printf("Latest data update: %s\n", parsedDate.Format("2006-01-02 15:04:05 UTC"))
+	return parsedDate, nil
 }

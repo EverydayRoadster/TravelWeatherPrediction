@@ -10,7 +10,7 @@
             "request": "launch",
             "mode": "auto",
             "program": "${workspaceFolder}",
-            "args": ["-input", "./examples/"]
+            "args": ["-output", "generated", "-input", "./examples/"]
         },
         {
             "name": "examples dominance",
@@ -18,7 +18,7 @@
             "request": "launch",
             "mode": "auto",
             "program": "${workspaceFolder}",
-            "args": ["-input", "./examples/", "-renderMode", "dominance"]
+            "args": ["-output", "generated", "-input", "./examples/", "-renderMode", "dominance"]
         },
         {
             "name": "examples smooth",
@@ -26,7 +26,7 @@
             "request": "launch",
             "mode": "auto",
             "program": "${workspaceFolder}",
-            "args": ["-input", "./examples/", "-renderMode", "smooth"]
+            "args": ["-output", "generated", "-input", "./examples/", "-renderMode", "smooth"]
         },
         {
             "name": "NOAA all",
