@@ -38,15 +38,22 @@ func getImages(inputDir string, cleanupDays int) error {
 	monthAdjustment := 0
 	updateDate, err := parseUpdateDate()
 	if err == nil {
+		// check if there was an update today at all. If yot, skip this download.
+		if now.Day() != updateDate.Day() {
+			return fmt.Errorf("no update available today (%d). Skipping downloads", now.Day())
+		}
 		// If update date is on or after day 12 and hour 12, adjust to next month
 		if updateDate.Day() > 12 || (updateDate.Day() == 12 && updateDate.Hour() >= 12) {
 			monthAdjustment = 1
 		}
 	} else {
-		// Fallback to logic based on current date - if we're past the 12th and past noon, use next month
+		// let's keep this logic, in case the website changes to not list the update date anymore
+		// Fallback to logic based on current date - if we're past the 12th and past noon, use next month for predictions
 		if now.Day() > 12 || (now.Day() == 12 && now.Hour() >= 12) {
 			monthAdjustment = 1
 		}
+		// return fmt.Errorf("Update date could not be parsed. Skipping downloads")
+
 	}
 
 	// current calculation run (daily) images
